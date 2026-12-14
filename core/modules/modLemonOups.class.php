@@ -50,7 +50,9 @@ class modLemonOups extends DolibarrModules
 		$this->descriptionlong = "Ajoute un bouton sur la fiche facture qui enchaîne automatiquement : création de l'avoir avec les mêmes lignes, validation, conversion en remise disponible, imputation sur la facture d'origine, marquage comme payée. Uniquement disponible pour les factures validées strictement sans paiement.";
 		$this->editor_name = 'Lemon';
 		$this->editor_url = 'https://hellolemon.fr';
-		$this->version = '2.0.0';
+		// Lue par le cœur (badge de la liste des modules) et par la page de configuration.
+		$this->url_last_version = 'https://hellolemon.fr/dolibarr/versions/lemonoups.txt';
+		$this->version = '2.1.0';
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'bill';
 

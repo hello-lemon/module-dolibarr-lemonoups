@@ -16,7 +16,7 @@ Une facture validée qui ne peut plus être supprimée (car d'autres factures on
 2. Validation de l'avoir (numérotation officielle attribuée)
 3. Conversion de l'avoir en remise disponible (une entrée par taux de TVA)
 4. Marquage de l'avoir comme "payé" (= son crédit a été consommé)
-5. Imputation du crédit sur la facture d'origine (ligne de remise créée)
+5. Imputation du crédit sur la facture d'origine, en déduction du reste à payer (comme « Crédits disponibles » de Dolibarr : le total de la facture ne change pas)
 6. Passage de la facture d'origine en **"Payée"**
 
 Si une étape échoue, toutes les précédentes sont **automatiquement défaites** : la base reste exactement dans l'état où elle était avant le clic. Aucun avoir orphelin, aucune remise fantôme.
@@ -50,21 +50,17 @@ Sinon, le bouton n'est simplement pas affiché : on reste sur le workflow natif 
 - Dolibarr **>= 22.0**
 - PHP **>= 7.4**
 
-### Installation manuelle
+### Installation
 
-```bash
-cd /opt/dolibarr/custom/
-git clone https://github.com/hello-lemon/module-dolibarr-lemonoups.git lemonoups
-chown -R www-data:www-data lemonoups/
-```
+Téléchargez le ZIP sur [hellolemon.fr/modules-dolibarr/lemonoups](https://hellolemon.fr/modules-dolibarr/lemonoups/), puis dans Dolibarr : **Configuration → Modules → Déployer/Installer un module externe**, choisissez le ZIP, et activez LemonOups dans la liste des modules.
 
-Puis dans Dolibarr : **Accueil → Configuration → Modules → LemonOups → Activer**.
+Sans accès à cet écran, décompressez le ZIP dans le dossier `custom/` de Dolibarr : il crée le dossier `lemonoups/`.
 
 ## Page de configuration
 
 Le module n'a aucun paramètre à régler. La page **Configuration → Modules → LemonOups → icône roue crantée** affiche simplement :
 
-- Un bandeau **"Nouvelle version disponible"** si une release GitHub plus récente est publiée (check automatique, mis en cache 24 h, dégradé silencieusement si l'API GitHub est inaccessible)
+- Un bandeau **"Nouvelle version disponible"** quand hellolemon.fr annonce une version plus récente (vérification mise en cache 24 h, silencieuse si le site est injoignable)
 - Un rappel que le module fonctionne sans configuration
 - Un bloc **"À propos de Lemon"** (vitrine éditeur)
 

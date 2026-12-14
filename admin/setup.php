@@ -35,12 +35,12 @@ llxHeader('', $langs->trans("LemonOupsSetup"));
 $linkback = '<a href="'.DOL_URL_ROOT.'/admin/modules.php?restore_lastsearch_values=1">'.$langs->trans("BackToModuleList").'</a>';
 print load_fiche_titre($langs->trans("LemonOupsSetup"), $linkback, 'title_setup');
 
-// Bandeau "Nouvelle version disponible" si le check GitHub remonte une version > locale
+// Bandeau "Nouvelle version disponible" si hellolemon.fr annonce une version > locale
 require_once dirname(__DIR__).'/core/modules/modLemonOups.class.php';
 $modDesc = new modLemonOups($db);
-$updateInfo = lemonoups_check_latest_release($db, $modDesc->version);
+$updateInfo = lemonoups_check_latest_release($db, $modDesc->version, $modDesc->url_last_version);
 if ($updateInfo !== null) {
-	print '<div class="warning" style="margin:8px 0;padding:10px;border-left:4px solid #e67e22;background:#fff3e0;">';
+	print '<div class="warning" style="margin:8px 0;padding:10px;">';
 	print '<strong>'.$langs->trans("LemonOupsUpdateAvailable").'</strong> : ';
 	print $langs->trans("LemonOupsUpdateAvailableMsg", dol_escape_htmltag($updateInfo['version']), dol_escape_htmltag($modDesc->version));
 	print ' <a href="'.dol_escape_htmltag($updateInfo['url']).'" target="_blank" rel="noopener">'.$langs->trans("LemonOupsUpdateSeeRelease").'</a>';
@@ -48,13 +48,13 @@ if ($updateInfo !== null) {
 }
 
 // Bloc d'information : aucune configuration à régler
-print '<div style="margin:20px 0;padding:15px 20px;border:1px solid #cfe2ff;background:#f5faff;border-left:4px solid #4a90e2;border-radius:4px;">';
+print '<div style="margin:20px 0;padding:15px 20px;border:1px solid #cfe2ff;background:#f5faff;border-radius:4px;">';
 print '<p style="margin:0 0 8px 0;"><strong>'.$langs->trans("LemonOupsNoConfigTitle").'</strong></p>';
 print '<p style="margin:0;color:#555;">'.$langs->trans("LemonOupsNoConfigDesc").'</p>';
 print '</div>';
 
 // Bloc "À propos de Lemon" — vitrine éditeur
-print '<div style="margin:30px 0;padding:20px 25px;border:1px solid #e0e0e0;border-left:4px solid #FFD21F;border-radius:6px;background:linear-gradient(135deg,#fffef7 0%,#fafafa 100%);">';
+print '<div style="margin:30px 0;padding:20px 25px;border:1px solid #e0e0e0;border-radius:6px;background:linear-gradient(135deg,#fffef7 0%,#fafafa 100%);">';
 print '<h3 style="margin:0 0 10px 0;color:#333;">'.$langs->trans("LemonOupsAboutTitle").'</h3>';
 print '<p style="margin:0 0 12px 0;color:#555;">'.$langs->trans("LemonOupsAboutIntro").'</p>';
 print '<ul style="margin:0 0 15px 20px;color:#555;">';

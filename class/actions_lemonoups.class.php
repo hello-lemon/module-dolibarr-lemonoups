@@ -123,13 +123,13 @@ class ActionsLemonoups
 		$tooltip = $langs->trans('LemonOupsBtnTooltipActive');
 		$label = $langs->trans('LemonOupsBtnLabel');
 		$token = newToken();
-		$action = $_SERVER["PHP_SELF"];
+		$formUrl = $_SERVER["PHP_SELF"];
 
 		$onclick =
 			"event.preventDefault();".
 			"if(!confirm('".dol_escape_js($confirm)."'))return false;".
 			"var f=document.createElement('form');".
-			"f.method='POST';f.action='".dol_escape_js($action)."';".
+			"f.method='POST';f.action='".dol_escape_js($formUrl)."';".
 			"var d={id:'".((int) $object->id)."',action:'lemon_annuler',token:'".dol_escape_js($token)."'};".
 			"for(var k in d){var i=document.createElement('input');i.type='hidden';i.name=k;i.value=d[k];f.appendChild(i);}".
 			"document.body.appendChild(f);f.submit();".
@@ -156,7 +156,7 @@ class ActionsLemonoups
 	 *    2. Validation de l'avoir
 	 *    3. Création d'une DiscountAbsolute par taux de TVA (= conversion en crédit)
 	 *    4. Marquage de l'avoir comme payé (son crédit est consommé)
-	 *    5. Imputation des discounts sur la facture d'origine via insert_discount()
+	 *    5. Imputation des crédits sur la facture d'origine (link_to_invoice)
 	 *    6. Marquage de la facture d'origine comme payée
 	 *
 	 *  @param  array            $parameters   Contextes et paramètres
@@ -186,7 +186,9 @@ class ActionsLemonoups
 		$langs->load('lemonoups@lemonoups');
 
 		// POST-only : le 3e paramètre de GETPOST force la lecture depuis $_POST uniquement.
-		if (GETPOST('token', 'alpha', 2) !== newToken()) {
+		// Le jeton posté est celui de la page précédente : currentToken(), pas newToken(),
+		// qui diffère quand MAIN_SECURITY_CSRF_TOKEN_RENEWAL_ON_EACH_CALL est actif.
+		if (GETPOST('token', 'alpha', 2) !== currentToken()) {
 			setEventMessages($langs->trans('ErrorBadToken'), null, 'errors');
 			$action = '';
 			return 0;
@@ -206,11 +208,24 @@ class ActionsLemonoups
 		require_once DOL_DOCUMENT_ROOT.'/core/class/discount.class.php';
 
 		$db->begin();
+		$amountMismatch = false;
 
 		// Étapes séquentielles : la première qui échoue rollback la transaction.
 		$avoir = $this->createCreditNote($object, $user);
 		$failed = ($avoir === null);
 
+		// Un autre module peut retoucher les lignes à leur insertion (grille de
+		// remises, prix recalculé...). L'avoir doit annuler exactement la facture :
+		// on le vérifie avant de le valider, pour que rien ne parte (numéro,
+		// déclencheurs) sur un avoir faux.
+		if (!$failed) {
+			$avoir->fetch($avoir->id);
+			if (price2num($avoir->total_ttc + $object->total_ttc, 'MT') != 0) {
+				dol_syslog('LemonOups: avoir '.$avoir->total_ttc.' pour une facture de '.$object->total_ttc.' : lignes modifiées par un autre module', LOG_ERR);
+				$amountMismatch = true;
+				$failed = true;
+			}
+		}
 		if (!$failed) {
 			$validate = $avoir->validate($user);
 			if ($validate <= 0) {
@@ -230,7 +245,10 @@ class ActionsLemonoups
 		}
 		if (!$failed) {
 			$object->fetch($object->id);
-			if ($object->getRemainToPay(0) <= 0 && $object->setPaid($user) < 0) {
+			if (price2num($object->getRemainToPay(0), 'MT') != 0) {
+				dol_syslog('LemonOups: reste à payer '.$object->getRemainToPay(0).' après imputation de l\'avoir', LOG_ERR);
+				$failed = true;
+			} elseif ($object->setPaid($user) < 0) {
 				$this->logError('setPaid facture', $object);
 				$failed = true;
 			}
@@ -238,14 +256,14 @@ class ActionsLemonoups
 
 		if ($failed) {
 			$db->rollback();
-			setEventMessages($langs->trans('LemonOupsErrorAction'), null, 'errors');
+			setEventMessages($langs->trans($amountMismatch ? 'LemonOupsErrorAmounts' : 'LemonOupsErrorAction'), null, 'errors');
 			$action = '';
 			return -1;
 		}
 
 		$db->commit();
 		setEventMessages(
-			$langs->trans('LemonOupsActionSuccess', $object->ref, $avoir->ref),
+			$langs->trans('LemonOupsActionSuccess', $avoir->ref, $object->ref),
 			null,
 			'mesgs'
 		);
@@ -383,7 +401,7 @@ class ActionsLemonoups
 
 	/**
 	 *  Récupère les DiscountAbsolute issus EXCLUSIVEMENT de l'avoir qu'on vient de créer
-	 *  et les consomme sur la facture d'origine via insert_discount().
+	 *  et les impute sur la facture d'origine, en déduction du reste à payer.
 	 *
 	 *  Règle stricte : aucun autre crédit disponible du client n'est touché, même si
 	 *  le client en a d'autres (anciens avoirs, remises globales). On filtre par
@@ -408,15 +426,23 @@ class ActionsLemonoups
 			return -1;
 		}
 
+		// Facture validée : le crédit vient en déduction du reste à payer, comme
+		// un règlement (link_to_invoice), exactement comme le fait Dolibarr avec
+		// « Crédits disponibles ». insert_discount() ajouterait une ligne de remise
+		// et changerait le total d'une facture déjà émise : il ne sert qu'aux brouillons.
+		$ids = array();
 		while ($obj = $this->db->fetch_object($resql)) {
-			$result = $facture->insert_discount((int) $obj->rowid);
-			if ($result < 0) {
-				$this->logError('insert_discount', $facture);
-				$this->db->free($resql);
+			$ids[] = (int) $obj->rowid;
+		}
+		$this->db->free($resql);
+
+		foreach ($ids as $rowid) {
+			$discount = new DiscountAbsolute($this->db);
+			if ($discount->fetch($rowid) <= 0 || $discount->link_to_invoice(0, $facture->id) < 0) {
+				$this->logError('link_to_invoice', $discount);
 				return -1;
 			}
 		}
-		$this->db->free($resql);
 
 		return 1;
 	}

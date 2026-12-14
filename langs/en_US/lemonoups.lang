@@ -1,15 +1,16 @@
 # Module LemonOups — English translations
 
-Module500260Name = LemonOups
-Module500260Desc = One-click "Issue credit note and settle" button
+Module210006Name = LemonOups
+Module210006Desc = One-click "Issue credit note and settle" button
 
 LemonOupsBtnLabel = Issue credit note and settle
 LemonOupsBtnTooltipActive = Creates a credit note for the same amount and applies it immediately to settle the invoice.
 LemonOupsConfirmAction = Issue a credit note and settle invoice %s?\n\nThis will:\n- Create a credit note with the same lines\n- Validate the credit note\n- Convert it to an available discount\n- Apply it to the invoice to settle it\n\nThe invoice will be marked "Paid" and the credit note consumed.
 
-LemonOupsActionSuccess = Credit note %2$s created and applied to invoice %1$s. Invoice settled.
+LemonOupsActionSuccess = Credit note %s created and applied to invoice %s. Invoice settled.
 LemonOupsErrorAction = Error during operation. No changes were saved. Check logs for details.
 LemonOupsErrorConditions = Conditions not met. A payment may have been recorded in the meantime.
+LemonOupsErrorAmounts = The credit note amount does not match the invoice: another module changed its lines when they were created. No change has been saved.
 
 LemonOupsReasonNotStandard = Not possible: this invoice is not a standard one (credit note, deposit, situation)
 LemonOupsReasonDraft = Not possible: the invoice is a draft, delete it directly
@@ -23,8 +24,8 @@ LemonOupsReasonCreditNoteUsed = Not possible: a credit note has already been app
 # Admin / setup page
 LemonOupsSetup = LemonOups - Setup
 LemonOupsUpdateAvailable = New version available
-LemonOupsUpdateAvailableMsg = version %s is available on GitHub (installed version: %s).
-LemonOupsUpdateSeeRelease = See release notes
+LemonOupsUpdateAvailableMsg = version %s is available on hellolemon.fr (installed version: %s).
+LemonOupsUpdateSeeRelease = Download the update
 LemonOupsNoConfigTitle = No configuration needed
 LemonOupsNoConfigDesc = LemonOups works out of the box: just enable the module. The "Issue credit note and settle" button will appear automatically on validated invoices with strictly no payment.
 

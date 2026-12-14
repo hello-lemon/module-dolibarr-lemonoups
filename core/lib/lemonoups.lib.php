@@ -5,6 +5,8 @@
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; either version 3 of the License, or
  * (at your option) any later version.
+ *
+ * Terme additionnel (GPL v3, article 7 b) : voir NOTICE.md.
  */
 
 /**
@@ -14,66 +16,66 @@
  */
 
 /**
- *  Vérifie si une version plus récente du module existe sur GitHub.
+ *  Vérifie si une version plus récente du module est publiée sur hellolemon.fr.
  *
- *  Appel de l'API publique GitHub releases/latest, mise en cache 24h dans une
- *  constante Dolibarr pour ne pas marteler l'API à chaque ouverture de la page
- *  admin. Retourne silencieusement null si l'API est inaccessible (mode offline,
- *  timeout, quota dépassé) — le module reste utilisable sans Internet.
+ *  Lit le fichier texte déclaré dans url_last_version du descripteur : il ne
+ *  contient que le numéro de la dernière version. C'est le seul moyen pour une
+ *  instance d'apprendre qu'une mise à jour existe : ni Dolibarr ni le DoliStore
+ *  ne préviennent d'eux-mêmes. Le cœur lit la même adresse pour le badge de la
+ *  liste des modules, mais seulement si CHECKLASTVERSION_EXTERNALMODULE est
+ *  activé ; ce bandeau la lit sans condition.
  *
- *  @param  DoliDB  $db              Handle BDD Dolibarr
- *  @param  string  $currentVersion  Version actuelle du module (ex: "0.1.0")
- *  @return array|null               ['version' => 'x.y.z', 'url' => 'https://...']
- *                                   si upgrade dispo, null sinon
+ *  Le résultat est mis en cache 24 h, échec compris : sans ça, un hellolemon.fr
+ *  injoignable ferait attendre la page de configuration à chaque ouverture.
+ *
+ *  @param  DoliDB  $db              Handle BDD
+ *  @param  string  $currentVersion  Version installée (ex: "2.1.0")
+ *  @param  string  $versionUrl      URL du fichier de version (descripteur)
+ *  @return array|null               ['version' => 'x.y.z', 'url' => '...'] ou null
  */
-function lemonoups_check_latest_release($db, $currentVersion)
+function lemonoups_check_latest_release($db, $currentVersion, $versionUrl = '')
 {
+	// Page produit : c'est là que le client retrouve le ZIP et les notes de version.
+	$productUrl = 'https://hellolemon.fr/modules-dolibarr/lemonoups/';
+
+	if (empty($versionUrl)) {
+		return null;
+	}
+
 	$now = time();
 	$cacheRaw = getDolGlobalString('LEMONOUPS_UPDATE_CHECK_CACHE', '');
 	$cache = !empty($cacheRaw) ? json_decode($cacheRaw, true) : null;
 
-	$latest = null;
-	$htmlUrl = '';
 	if (is_array($cache) && isset($cache['ts']) && ($now - (int) $cache['ts']) < 86400) {
-		$latest  = $cache['version'] ?? null;
-		$htmlUrl = $cache['url']     ?? '';
+		$latest = $cache['version'] ?? null;
 	} else {
-		$url = 'https://api.github.com/repos/hello-lemon/module-dolibarr-lemonoups/releases/latest';
-		$ch = curl_init($url);
-		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-		curl_setopt($ch, CURLOPT_USERAGENT, 'LemonOups-UpdateCheck');
-		curl_setopt($ch, CURLOPT_TIMEOUT, 5);
-		curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-		curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
-		curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
-		$json = @curl_exec($ch);
-		$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-		curl_close($ch);
+		$latest = null;
 
-		if ($httpCode !== 200 || empty($json)) {
-			return null;
-		}
-		$data = json_decode($json, true);
-		if (!is_array($data) || empty($data['tag_name'])) {
-			return null;
-		}
-		$latest  = ltrim($data['tag_name'], 'v');
-		$htmlUrl = $data['html_url'] ?? '';
-		// Validation défensive de l'URL : on n'accepte qu'une URL github.com officielle
-		// pour éviter qu'une réponse API détournée ne fasse pointer le lien ailleurs.
-		if (!preg_match('#^https://github\.com/hello-lemon/module-dolibarr-lemonoups/#', $htmlUrl)) {
-			$htmlUrl = 'https://github.com/hello-lemon/module-dolibarr-lemonoups/releases';
+		require_once DOL_DOCUMENT_ROOT.'/core/lib/geturl.lib.php';
+		$res = getURLContent($versionUrl, 'GET', '', 1, array(), array('https'), 0);
+
+		// Le code HTTP est vérifié en plus de l'erreur curl : une page d'erreur
+		// est une réponse valide pour curl, et son contenu n'est pas un numéro
+		// de version.
+		if (empty($res['curl_error_no']) && (int) ($res['http_code'] ?? 0) === 200 && !empty($res['content'])) {
+			// Même nettoyage défensif que le cœur (DolibarrModules::checkForUpdate) :
+			// seulement des caractères de numéro de version, longueur bornée.
+			$candidate = preg_replace('/[^a-zA-Z0-9_\.\-]+/', '', $res['content']);
+			if ($candidate !== '' && strlen($candidate) < 30) {
+				$latest = $candidate;
+			}
 		}
 
-		dolibarr_set_const($db, 'LEMONOUPS_UPDATE_CHECK_CACHE', json_encode([
+		// Écrit dans tous les cas, y compris quand $latest est resté null.
+		dolibarr_set_const($db, 'LEMONOUPS_UPDATE_CHECK_CACHE', json_encode(array(
 			'ts'      => $now,
 			'version' => $latest,
-			'url'     => $htmlUrl,
-		]), 'chaine', 0, '', 0);
+		)), 'chaine', 0, '', 0);
 	}
 
 	if (!empty($latest) && version_compare($latest, $currentVersion, '>')) {
-		return ['version' => $latest, 'url' => $htmlUrl];
+		return array('version' => $latest, 'url' => $productUrl);
 	}
+
 	return null;
 }
